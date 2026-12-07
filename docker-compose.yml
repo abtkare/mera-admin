@@ -1,7 +1,5 @@
-# ميرا — مشروع Docker Manager «mera» على VPS هوستنجر
-# يُرفع مع الملف mera-app.zip في نفس المستودع (الخادم والتطبيقات الثلاثة). رقم النسخة: 34cd5bce4743
-# 8120: لوحة الإدارة (كما هي)   ·   8121: التطبيقات الثلاثة + الخادم /api
-# قاعدة البيانات داخلية فقط (لا منفذ خارجي)، وبياناتها في وحدة التخزين mera_pgdata.
+# ميرا — لوحة الإدارة (نسخة عرض) على VPS هوستنجر
+# ملف واحد مكتفٍ بذاته: الصفحة والإعدادات بداخله. المنفذ 8120 خاص بميرا.
 name: mera
 services:
   mera-admin:
@@ -22,62 +20,6 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-  mera-db:
-    image: postgis/postgis:16-3.4-alpine
-    container_name: mera-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: mera
-      POSTGRES_USER: mera
-      POSTGRES_PASSWORD: mera-db-internal
-    volumes:
-      - mera_pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mera -d mera"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-
-  mera-api:
-    image: node:22-alpine
-    container_name: mera-api
-    restart: unless-stopped
-    depends_on:
-      mera-db:
-        condition: service_healthy
-    working_dir: /data
-    # يحمّل حزمة النسخة من GitHub؛ وإن تعذّر التحميل يعمل بآخر نسخة محفوظة
-    command:
-      - sh
-      - -c
-      - |
-        mkdir -p /data/uploads
-        if node -e "fetch(process.argv[1],{signal:AbortSignal.timeout(90000)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>require('fs').writeFileSync('/tmp/app.zip',Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" "https://raw.githubusercontent.com/abtkare/mera-admin/main/mera-app.zip?v=34cd5bce4743" && rm -rf /data/app.new && mkdir -p /data/app.new && unzip -q -o /tmp/app.zip -d /data/app.new && test -f /data/app.new/server.js; then rm -rf /data/app && mv /data/app.new /data/app && echo "MERA build 34cd5bce4743 downloaded"; else echo "download failed - using cached copy"; fi
-        cd /data/app && exec node server.js
-    environment:
-      NODE_ENV: production
-      PORT: "3000"
-      MERA_BUILD: "34cd5bce4743"
-      DATABASE_URL: postgres://mera:mera-db-internal@mera-db:5432/mera
-      PUBLIC_DIR: /data/app/public
-      UPLOAD_DIR: /data/uploads
-    ports:
-      - "8121:3000"
-    volumes:
-      - mera_uploads:/data
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:3000/api/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 120s
-
-volumes:
-  mera_pgdata:
-  mera_uploads:
-
 configs:
   nginx_conf:
     content: |
@@ -87,30 +29,30 @@ configs:
           root /usr/share/nginx/html;
           index index.html;
           charset utf-8;
-
+      
           # حماية لوحة الإدارة بكلمة مرور
           auth_basic "MERA Admin";
           auth_basic_user_file /etc/nginx/.htpasswd;
-
+      
           gzip on;
           gzip_types text/html text/css application/javascript application/json image/svg+xml;
-
+      
           add_header X-Content-Type-Options nosniff always;
           add_header X-Frame-Options SAMEORIGIN always;
           add_header Referrer-Policy strict-origin-when-cross-origin always;
-
+      
           location = /health {
               auth_basic off;
               access_log off;
               default_type text/plain;
               return 200 "ok";
           }
-
+      
           location / {
               add_header Cache-Control "no-cache" always;
               try_files $$uri $$uri/ /index.html;
           }
-
+      
           location ~ /\. {
               deny all;
           }
@@ -212,7 +154,7 @@ configs:
       </nav>
       </aside>
       <main>
-
+      
       <section class="view" id="v-overview">
       <div class="head"><div><h1>نظرة عامة</h1><div class="sub">أداء المنصة خلال آخر 30 يومًا</div></div>
       <div class="chips"><button class="btn" type="button" data-toast="سيُصدَّر التقرير بصيغة CSV عند ربط الخادم">تصدير تقرير</button><a class="btn p" href="#heatmap">فتح الخريطة الحرارية</a></div></div>
@@ -234,7 +176,7 @@ configs:
       <div class="scroll"><table id="needTbl"></table></div>
       <div class="note" style="padding:10px 18px">مؤشر الفجوة = الطلبات ÷ (المزوّدات المتاحات × 25 طلبًا شهريًا). أكثر من 1.15 نقص، وأقل من 0.6 فائض.</div></div>
       </section>
-
+      
       <style>
       .mapbox{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#F2EFE9}
       #map{height:560px;direction:ltr;background:#F2EFE9}
@@ -254,7 +196,7 @@ configs:
       table.mx td{white-space:normal;vertical-align:middle}table.mx td:first-child{min-width:150px}table.mx select,table.mx input{min-height:40px;border-radius:10px;border:1px solid var(--bd);padding:0 8px;font-size:15px;background:#fff;min-width:110px;width:100%}
       .doc{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line2);font-size:14px}.ck{display:flex;gap:6px;align-items:center;font-weight:700;font-size:13px;min-height:44px;cursor:pointer;white-space:nowrap}.ck input{width:20px;height:20px;accent-color:var(--g)}
       .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.st{display:flex;gap:10px;align-items:flex-start}.st>span{flex:none;width:28px;height:28px;border-radius:99px;background:var(--gl);color:var(--g);font-weight:800;display:flex;align-items:center;justify-content:center}
-
+      
       input[type=range]{accent-color:#0B7A44;width:100%;min-height:30px}
       .leaflet-container{font-family:Tajawal,sans-serif}
       </style>
@@ -312,7 +254,7 @@ configs:
       </div>
       </div>
       </section>
-
+      
       <section class="view" id="v-campaigns">
       <div class="head"><div><h1>الحملات والخصومات</h1><div class="sub">كل حملة مربوطة بمنطقة على الخريطة — الخصم يُقتطع من عمولة المنصة</div></div><a class="btn p" href="#heatmap">حملة جديدة من الخريطة</a></div>
       <div class="kpis">
@@ -333,22 +275,22 @@ configs:
       <a href="#settings" style="font-size:13px;font-weight:800">تعديل (يسري على الحملات الجديدة فقط)</a></div>
       </div>
       </section>
-
+      
       <section class="view" id="v-live">
       <div class="head"><div><h1>المتابعة الحية</h1><div class="sub">الطلبات الجارية الآن — مثال توضيحي</div></div><label class="fld" style="flex-direction:row;align-items:center;gap:8px">الحالة<select id="lStat" style="width:auto"></select></label></div>
       <div class="card t"><div class="scroll"><table id="liveTbl"></table></div></div>
       </section>
-
+      
       <section class="view" id="v-disputes">
       <div class="head"><div><h1>الطلبات والنزاعات</h1><div class="sub">تُفتح خلال 48 ساعة من الإنجاز. قرار الاسترداد يعكس أرباح الوكيل تلقائيًا</div></div></div>
       <div class="card t"><div class="ch"><h2>نزاعات مفتوحة</h2></div><div class="scroll"><table id="dspTbl"></table></div></div>
       </section>
-
+      
       <section class="view" id="v-sos">
       <div class="head"><div><h1>بلاغات الطوارئ</h1><div class="sub">تصل إلى فريق المتابعة فورًا</div></div></div>
       <div class="card t" style="border-color:#F6C9C4"><div class="scroll"><table id="sosTbl"></table></div></div>
       </section>
-
+      
       <section class="view" id="v-kyc">
       <div class="head"><div><h1>المزوّدات والتحقق</h1><div class="sub">لا تستلم عاملة أي طلب قبل اعتماد كل وثائقها الإلزامية. الوثائق المطلوبة تُضبط من <a href="#settings" data-stab="kyc">الإعدادات ← التوثيق والأمان</a></div></div></div>
       <div class="kpis">
@@ -363,7 +305,7 @@ configs:
       </div>
       <div class="card"><h2 style="margin-bottom:8px">مسار توثيق العاملة</h2><div class="steps" id="kPath"></div></div>
       </section>
-
+      
       <section class="view" id="v-agents">
       <div class="head"><div><h1>الوكلاء</h1><div class="sub">الإحالات والأرباح والسحوبات — كل تعديل يُسجَّل في سجل التدقيق</div></div>
       <div class="chips"><button class="btn" type="button" data-toast="سيُصدَّر التقرير عند ربط الخادم">تصدير تقرير</button><a class="btn p" href="#rates">إضافة قاعدة نسبة</a></div></div>
@@ -386,7 +328,7 @@ configs:
       </div>
       <div class="card" id="fraudCard"><h2>مراجعة الاحتيال</h2><div id="frList"></div></div>
       </section>
-
+      
       <section class="view" id="v-settings">
       <div class="head"><div><h1 id="setT">إعدادات النظام</h1><div class="sub">كل متغيرات المنصة في مكان واحد. كل تغيير يُسجَّل في سجل التدقيق ويسري على الطلبات المستقبلية فقط</div></div>
       <div class="chips"><button class="btn" type="button" id="sReset">استعادة الافتراضي</button><button class="btn p" type="submit" form="setForm">حفظ الإعدادات</button></div></div>
@@ -399,7 +341,7 @@ configs:
       </main>
       </div>
       <div class="toast" id="toast" role="status"></div>
-
+      
       <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
       <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
       <script>
@@ -409,7 +351,7 @@ configs:
       const fmt=n=>Math.round(n).toLocaleString('en-US');
       const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
       function toast(t){const e=$$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2800)}
-
+      
       // ---------- البيانات (نفس أرقام لوحة التصميم — مثال توضيحي) ----------
       const SVC=[['clean','تنظيف'],['house','مدبرة منزل'],['nanny','مربية أطفال'],['baby','جليسة أطفال'],['elder','جليسة كبار السن'],['contract','عقد شهري']];
       const D=[['الكرادة',33.300,44.425,620,410,26,7,24,[50,15,12,13,7,3],.55,.45,.28,.30],['المنصور',33.318,44.345,560,380,21,6,20,[44,18,16,12,7,3],.52,.40,.25,.32],['اليرموك',33.305,44.328,410,300,19,8,18,[46,16,12,14,9,3],.50,.50,.30,.30],['زيونة',33.326,44.455,480,330,14,9,26,[48,14,10,16,8,4],.48,.52,.33,.34],['الحارثية',33.319,44.366,330,220,12,6,22,[40,22,14,12,8,4],.56,.38,.24,.28],['الأعظمية',33.372,44.376,360,290,24,8,17,[47,15,11,14,10,3],.53,.58,.30,.31],['الكاظمية',33.381,44.340,300,260,28,9,15,[49,13,10,15,10,3],.51,.62,.32,.36],['الجادرية',33.279,44.386,340,210,10,5,29,[42,20,15,13,6,4],.47,.35,.36,.29],['بغداد الجديدة',33.315,44.486,290,270,33,10,14,[52,12,9,15,9,3],.50,.66,.31,.33],['الدورة',33.252,44.396,190,200,34,11,12,[55,10,8,15,9,3],.49,.70,.34,.35],['السيدية',33.256,44.346,250,190,17,8,19,[50,14,10,14,9,3],.50,.55,.29,.31],['العامرية',33.300,44.285,300,200,11,7,23,[47,15,12,14,9,3],.52,.50,.33,.30],['الغزالية',33.341,44.266,180,170,18,9,16,[51,13,10,15,8,3],.50,.60,.30,.32],['الشعلة',33.371,44.296,140,160,22,12,11,[56,10,8,14,9,3],.48,.72,.35,.34],['مدينة الصدر',33.391,44.455,260,330,40,13,13,[57,9,7,16,8,3],.47,.75,.36,.37]]
@@ -424,7 +366,7 @@ configs:
       // سحابة نقاط ثابتة حول كل حي
       let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
       const CLOUD=D.map(d=>Array.from({length:70},()=>{const g1=gauss(),g2=gauss();return[d.lat+g1*.0075,d.lng+g2*.0085,Math.exp(-(g1*g1+g2*g2)/4)]}));
-
+      
       // ---------- التنقل ----------
       const VIEW={overview:'overview',heatmap:'heatmap',campaigns:'campaigns',live:'live',disputes:'disputes',sos:'sos',kyc:'kyc',agents:'agents',fraud:'agents',payouts:'agents',rates:'settings',settings:'settings'};
       let map=null;
@@ -434,7 +376,7 @@ configs:
       if(k==='fraud')setTimeout(()=>$$('#fraudCard').scrollIntoView({block:'start'}),30);if(k==='payouts')setTimeout(()=>$$('#payoutCard').scrollIntoView({block:'start'}),30);
       if(v==='heatmap'){if(!map)initMap();else setTimeout(()=>map.invalidateSize(),30)}}
       addEventListener('hashchange',route);
-
+      
       // ---------- نظرة عامة ----------
       function overview(){const vals=[62,58,71,66,60,88,92,64,61,69,67,63,90,95,66,70,72,68,65,97,99,71,74,69,73,70,101,104,76,78],we=[5,6,12,13,19,20,26,27];
       $$('#dayBars').innerHTML=vals.map((v,i)=>`<div title="يوم $${i+1}" style="flex:1 1 0;border-radius:4px 4px 0 0;height:$${Math.round(v/110*100)}%;background:$${we.includes(i)?'#1A2B4C':'#0F9D58'}"></div>`).join('');
@@ -442,7 +384,7 @@ configs:
       const keep=F.period;F.period=30;const rows=D.map((d,i)=>({d,i,r:calc(d)})).filter(x=>x.r.gap>1.15||x.r.gap<.6).sort((a,b)=>b.r.gap-a.r.gap);F.period=keep;
       $$('#needTbl').innerHTML='<thead><tr><th>الحي</th><th>الطلبات</th><th>مزوّدات متاحات</th><th>مؤشر الفجوة</th><th>التوصية</th><th></th></tr></thead><tbody>'+rows.map(x=>{const lack=x.r.gap>1.15;
       return `<tr><td><b>$${x.d.n}</b></td><td>[عدد]</td><td>[عدد]</td><td>$${x.r.gap.toFixed(2)}</td><td><span class="pill $${lack?'n':''}">$${lack?'نقص مزوّدات — حافز تجنيد':'فائض عرض — خصم للعملاء'}</span></td><td><button class="btn sm" type="button" data-zd="$${x.i}">إطلاق حملة</button></td></tr>`}).join('')+'</tbody>'}
-
+      
       // ---------- الخريطة ----------
       let heat,labelLayer,campLayer,zoneLayer=null,draftLayer=null,tool='district',radius=2,verts=[],zone=null,labels=[];
       const toLL=(x,y)=>[33.42-y/100*.19,44.25+x/100*.26];
@@ -494,7 +436,7 @@ configs:
       function drawFilters(){chipRow($$('#fPeriod'),[[7,'7 أيام'],[30,'30 يومًا'],[90,'90 يومًا']],F.period,'per');chipRow($$('#fMetric'),MET,F.metric,'met');chipRow($$('#fSvc'),SVC,F.svc,'svc',true);
       ['seg','pay','days','time','btype'].forEach(k=>$$('#f'+k[0].toUpperCase()+k.slice(1)).value=F[k]);const n=MET.find(m=>m[0]===F.metric)[1];$$('#legT').textContent=n;$$('#rankT').textContent=n}
       function drawAll(){drawFilters();drawHeat();drawRank();drawZone();drawCampsMap();drawTools()}
-
+      
       // ---------- الحملات ----------
       const CT=[['pct','خصم %'],['code','رمز ترويجي'],['first','أول طلب'],['notify','إشعار فقط'],['supply','حافز مزوّدات']],AU=[['cust','كل العملاء'],['new','العملاء الجدد'],['lapsed','لم يطلبوا منذ 30 يومًا'],['prov','المزوّدات']],CH=[['push','إشعار فوري'],['sms','SMS'],['banner','بانر في التطبيق'],['agent','إبلاغ الوكلاء']];
       const TT={pct:'خصم',code:'رمز',first:'أول طلب',notify:'إشعار',supply:'حافز مزوّدات'},AUN=Object.fromEntries(AU),DUR={7:'أسبوع',14:'أسبوعان',30:'شهر'};
@@ -531,7 +473,7 @@ configs:
       function launch(e){e.preventDefault();drawForm();if(drawForm.blocked){toast('أكمل الحقول المطلوبة أولًا');return}const s=zoneCalc(zone);const name=$$('#cName').value.trim()||('حملة '+zoneName(zone,s.n));
       camps.unshift({id:Date.now(),name,type:C.type,val:['notify','supply'].includes(C.type)?0:C.val,aud:C.aud,dur:+$$('#cDur').value,code:C.type==='code'?C.code:'',zone:JSON.parse(JSON.stringify(zone)),st:'on'});
       C.code='MERA'+(100+Math.floor(Math.random()*900));$$('#cForm').hidden=true;saveCamps();drawZone();toast('أُطلقت الحملة «'+name+'» وظهرت حدودها على الخريطة')}
-
+      
       // ---------- التشغيل والوكلاء ----------
       const ST={SEARCHING:['جاري البحث','n'],ASSIGNED:['تم الإسناد','n'],EN_ROUTE:['في الطريق','n'],ARRIVED:['وصلت','n'],IN_PROGRESS:['قيد التنفيذ',''],COMPLETED:['مكتمل','x']};
       const live=[['M-48231','تنظيف','الكرادة','فوري','IN_PROGRESS','نقدًا'],['M-48230','جليسة أطفال','المنصور','مجدول','EN_ROUTE','إلكتروني'],['M-48229','مدبرة منزل','زيونة','عقد','ASSIGNED','إلكتروني'],['M-48228','تنظيف','اليرموك','فوري','SEARCHING','نقدًا'],['M-48227','جليسة كبار السن','الأعظمية','مجدول','ARRIVED','نقدًا'],['M-48226','مربية أطفال','الجادرية','عقد','IN_PROGRESS','إلكتروني'],['M-48225','تنظيف','بغداد الجديدة','فوري','COMPLETED','نقدًا']];
@@ -635,7 +577,7 @@ configs:
       function saveSet(e){e&&e.preventDefault();const o=readSet(),ch=[];Object.keys(o).forEach(k=>{if(String(o[k])!==String(S[k]))ch.push({l:LBL[k]||k,f:shown(S[k]),t:shown(o[k]),at:new Date().toLocaleString('ar-IQ',{dateStyle:'short',timeStyle:'short'})})});
       if(!ch.length){toast('لا تغييرات للحفظ');return}Object.assign(S,o);store.set('mera-set',S);store.set('mera-audit',ch.concat(store.get('mera-audit',[])).slice(0,50));loadSet();drawSet();kycAll();toast('حُفظ '+ch.length+' تغيير وسُجّل في سجل التدقيق')}
       function loadSet(){$$('#kvRates').textContent=S.sAC+'% · '+S.sAP+'% · '+S.sACo+'%';$$('#kvCap').textContent=S.sCap+'%';$$('#kvWin').textContent=S.sWin+' شهرًا';$$('#kvRel').textContent=S.sRel+' ساعة';$$('#kvDay').textContent=S.sDay;$$('#rMax').textContent=S.sMaxD+'%'}
-
+      
       // ---------- التحقق ----------
       const kyc=[{n:'سارة ك.',t:'iq',svc:'تنظيف',co:'',docs:['nid','res','pass','health','record','selfie'],ok:{}},
       {n:'مريم ع.',t:'iq',svc:'جليسة أطفال',co:'',docs:['nid','res','mukh','health','selfie'],ok:{}},
@@ -662,7 +604,7 @@ configs:
       <div class="note" style="margin-top:8px">$${can?'كل الوثائق الإلزامية مطابِقة.':'علّم كل وثيقة إلزامية بعد مطابقتها ليُفعَّل الاعتماد.'}</div>`}
       function kPath(){const steps=[['التسجيل','رقم الجوال ورمز OTP.'],['الجنسية','عراقية أو أجنبية. الأجنبية لا تُكمل دون رمز ربط من شركة مرخّصة.'],['وثائق الهوية','عراقية: البطاقة الوطنية الموحدة + بطاقة السكن + جواز السفر'+(S.sMukh?'، وإن لم يتوفر الجواز فمضبطة تأييد سكن من المجلس المحلي بتوقيع وختم مختار المحلة':'')+'. أجنبية: جواز السفر + الإقامة وإذن العمل.'],['الشهادات','الشهادة الصحية وشهادة عدم المحكومية (خلال '+S.sRecAge+' أشهر).'],['صورة شخصية',S.sFace?'مطابقة الوجه آليًا مع صورة الوثيقة.':'تُطابق يدويًا عند المراجعة.'],['مراجعة الإدارة','مطابقة كل وثيقة'+(S.sTwoEyes?'، ومراجعان للأجنبية':'')+'.'],['التفعيل والمتابعة','تنبيه قبل الانتهاء بـ '+S.sExpWarn+' يومًا، وإيقاف تلقائي عند الانتهاء.']];
       $$('#kPath').innerHTML=steps.map((s,i)=>`<div class="st"><span>$${i+1}</span><div><b>$${s[0]}</b><div class="note" style="font-size:13px">$${esc(s[1])}</div></div></div>`).join('')}
-
+      
       // ---------- الأحداث ----------
       document.addEventListener('click',e=>{const b=e.target.closest('button,a');if(!b)return;const d=b.dataset;
       if(d.toast)toast(d.toast);
@@ -694,7 +636,7 @@ configs:
       $$('#setForm').addEventListener('submit',saveSet);
       $$('#sReset').addEventListener('click',()=>{const keep=S;S=Object.assign({},DEF);drawSet();S=keep;toast('عُرضت القيم الافتراضية — اضغط «حفظ» لاعتمادها')});
       $$('#kRev').addEventListener('change',e=>{const c=e.target.dataset.kchk;if(c){kyc[kSel].ok[c]=e.target.checked;kRev()}});
-
+      
       loadSet();overview();drawCamps();liveT();dspT();sosT();kycAll();wdT();frT();route();
       }
       </script>
