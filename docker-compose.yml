@@ -516,6 +516,11 @@ configs:
       hd('time','الحساب والأمان'),
       fN('sOtp','time','صلاحية رمز OTP',5),
       fN('sNewAcct','time','لا تحويل لحساب بنكي جديد قبل (ساعة)',24),
+      hd('time','مدة الطلب حسب المهام','مدة الطلب = مجموع مدد مهامه، وتظهر للعميل والعاملة عند الحجز. تُطبَّق على التنظيف ومدبرة المنزل والعقد الشهري (لكل زيارة).'),
+      fN('sDurWash','time','غسل الملابس (دقيقة)',60,{min:5,max:600}),
+      fN('sDurIron','time','كي الملابس: عدد القطع لكل ساعة',8,{min:1,max:100,note:'يُقرَّب للأعلى: 9 قطع = ساعتان'}),
+      fN('sDurTask','time','أي مهمة أخرى (دقيقة لكل مهمة)',10,{min:1,max:240}),
+      {g:'time',ty:'srv'},
       hd('dist','المزوّدة المستقلة','يتوسع البحث جولة بعد جولة حتى أقصى نطاق.'),
       fN('sRStart','dist','نطاق البحث الأول (كم)',3,{step:.5}),
       fN('sRStep','dist','زيادة النطاق كل جولة (كم)',2,{step:.5}),
@@ -562,6 +567,7 @@ configs:
       let sTab='com';
       const shown=v=>v===true?'مفعّل':v===false?'متوقف':(v===''?'—':String(v));
       function fieldH(f){const v=S[f.k],dis=f.lock?' disabled':'',note=f.note?`<span class="note">$${esc(f.note)}</span>`:'';
+      if(f.ty==='srv')return `<div class="sh"><div class="note">$${SV.on?(SV.pw?'متصلة بالخادم: تسري على الطلبات الجديدة فور الحفظ.':'متصلة بالخادم. للحفظ عليه اكتب كلمة مرور لوحة الإدارة مرة واحدة.'):'تُحفظ في هذا المتصفح فقط — الخادم غير متصل من هنا.'}</div></div>$${SV.on&&!SV.pw?`<div class="grid"><label class="fld">كلمة مرور لوحة الإدارة<input id="sAdminPw" type="password" autocomplete="current-password"></label></div>`:''}`;
       if(f.ty==='hd')return `<div class="sh"><h2>$${esc(f.l)}</h2>$${f.note?`<div class="note">$${esc(f.note)}</div>`:''}</div>`;
       if(f.ty==='chk')return `<label class="tog$${f.lock?' lock':''}"><input type="checkbox" id="$${f.k}"$${v?' checked':''}$${dis}><span><b>$${esc(f.l)}</b>$${note}</span></label>`;
       if(f.ty==='sel')return `<label class="fld">$${esc(f.l)}<select id="$${f.k}"$${dis}>$${f.opts.map(o=>`<option$${o===v?' selected':''}>$${esc(o)}</option>`).join('')}</select>$${note}</label>`;
@@ -570,12 +576,26 @@ configs:
       const a=f.ty==='num'?` type="number" inputmode="decimal"$${f.min!=null?` min="$${f.min}"`:''}$${f.max!=null?` max="$${f.max}"`:''} step="$${f.step||1}"`:` placeholder="$${esc(f.ph||'')}"`;
       return `<label class="fld">$${esc(f.l)}<input id="$${f.k}"$${a} value="$${esc(v)}"$${dis}>$${note}</label>`}
       function drawSet(){$$('#sTabs').innerHTML=SG.map(g=>`<button type="button" class="chip" role="tab" data-stab="$${g[0]}" aria-selected="$${sTab===g[0]}" aria-pressed="$${sTab===g[0]}">$${g[1]}</button>`).join('');
-      let h='',open=false;SF.filter(f=>f.g===sTab).forEach(f=>{const blk=f.ty==='hd'||f.ty==='mx'||f.ty==='plans'||f.ty==='chk';if(blk&&open){h+='</div>';open=false}h+=fieldH(f);if(!blk&&!open){h=h.slice(0,h.lastIndexOf('<label'))+'<div class="grid">'+h.slice(h.lastIndexOf('<label'));open=true}});if(open)h+='</div>';
+      let h='',open=false;SF.filter(f=>f.g===sTab).forEach(f=>{const blk=f.ty==='hd'||f.ty==='mx'||f.ty==='plans'||f.ty==='chk'||f.ty==='srv';if(blk&&open){h+='</div>';open=false}h+=fieldH(f);if(!blk&&!open){h=h.slice(0,h.lastIndexOf('<label'))+'<div class="grid">'+h.slice(h.lastIndexOf('<label'));open=true}});if(open)h+='</div>';
       $$('#sBody').innerHTML=h;drawAudit()}
-      function readSet(){const o={};$$$$('#sBody input,#sBody select').forEach(e=>{if(e.disabled)return;let v=e.type==='checkbox'?e.checked:e.value;if(e.type==='number'&&v!=='')v=+v;o[e.id]=v});return o}
+      function readSet(){const o={};$$$$('#sBody input,#sBody select').forEach(e=>{if(e.disabled||e.id==='sAdminPw')return;let v=e.type==='checkbox'?e.checked:e.value;if(e.type==='number'&&v!=='')v=+v;o[e.id]=v});return o}
       function drawAudit(){const a=store.get('mera-audit',[]);$$('#sAudit').innerHTML=a.length?a.slice(0,10).map(x=>`<div class="kv" style="flex-direction:column;gap:2px"><b style="color:var(--ink)">$${esc(x.l)}</b><span>$${esc(x.f)} ← $${esc(x.t)} · $${esc(x.at)}</span></div>`).join(''):'<p class="note">لا تغييرات بعد. أي حفظ يظهر هنا بالقيمة القديمة والجديدة.</p>'}
-      function saveSet(e){e&&e.preventDefault();const o=readSet(),ch=[];Object.keys(o).forEach(k=>{if(String(o[k])!==String(S[k]))ch.push({l:LBL[k]||k,f:shown(S[k]),t:shown(o[k]),at:new Date().toLocaleString('ar-IQ',{dateStyle:'short',timeStyle:'short'})})});
-      if(!ch.length){toast('لا تغييرات للحفظ');return}Object.assign(S,o);store.set('mera-set',S);store.set('mera-audit',ch.concat(store.get('mera-audit',[])).slice(0,50));loadSet();drawSet();kycAll();toast('حُفظ '+ch.length+' تغيير وسُجّل في سجل التدقيق')}
+      // ---------- الربط بالخادم: متغيرات مدة الطلب (الخادم على المنفذ 8121 من نفس العنوان) ----------
+      const SV={on:false,base:location.protocol+'//'+location.hostname+':8121/api',pw:null},DK={sDurWash:'wash_min',sDurIron:'iron_per_hour',sDurTask:'task_min'};
+      try{SV.pw=sessionStorage.getItem('mera-admin-pw')}catch(e){}
+      async function srvInit(){if(!/^https?:$$/.test(location.protocol))return;try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),2500);const r=await fetch(SV.base+'/duration',{signal:c.signal,cache:'no-store'});clearTimeout(tm);const j=await r.json();if(!r.ok||!j.wash_min)return;
+       SV.on=true;Object.keys(DK).forEach(k=>S[k]=j[DK[k]]);store.set('mera-set',S);if($$('#v-settings').classList.contains('on'))drawSet()}catch(e){}}
+      async function srvSaveDur(o){const pw=SV.pw||(($$('#sAdminPw')||{}).value||'');if(!pw){toast('اكتب كلمة مرور لوحة الإدارة لحفظ مدة الطلب على الخادم');return false}
+       const body={duration:{}};Object.keys(DK).forEach(k=>body.duration[DK[k]]=o[k]);let r,j={};
+       try{r=await fetch(SV.base+'/admin/settings',{method:'PUT',headers:{'content-type':'application/json',authorization:'Basic '+btoa(unescape(encodeURIComponent('admin:'+pw)))},body:JSON.stringify(body),cache:'no-store'});j=await r.json().catch(()=>({}))}catch(e){toast('تعذّر الاتصال بالخادم، لم يُحفظ شيء');return false}
+       if(r.status===401){SV.pw=null;try{sessionStorage.removeItem('mera-admin-pw')}catch(e){}drawSet();toast(j.message||'كلمة المرور غير صحيحة');return false}
+       if(!r.ok){toast(j.message||'تعذّر الحفظ على الخادم');return false}
+       SV.pw=pw;try{sessionStorage.setItem('mera-admin-pw',pw)}catch(e){}Object.keys(DK).forEach(k=>o[k]=j.duration[DK[k]]);return true}
+      async function saveSet(e){e&&e.preventDefault();const o=readSet(),ch=[];Object.keys(o).forEach(k=>{if(String(o[k])!==String(S[k]))ch.push({l:LBL[k]||k,f:shown(S[k]),t:shown(o[k]),at:new Date().toLocaleString('ar-IQ',{dateStyle:'short',timeStyle:'short'})})});
+      if(!ch.length){toast('لا تغييرات للحفظ');return}
+      const durCh=Object.keys(DK).some(k=>k in o&&String(o[k])!==String(S[k]));if(durCh){for(const k of Object.keys(DK))if(k in o&&!(Number.isInteger(o[k])&&o[k]>=+$$('#'+k).min&&o[k]<=+$$('#'+k).max)){toast('«'+LBL[k]+'»: عدد صحيح بين '+$$('#'+k).min+' و'+$$('#'+k).max);return}
+       if(SV.on&&!(await srvSaveDur(o)))return}
+      Object.assign(S,o);store.set('mera-set',S);store.set('mera-audit',ch.concat(store.get('mera-audit',[])).slice(0,50));loadSet();drawSet();kycAll();toast('حُفظ '+ch.length+' تغيير وسُجّل في سجل التدقيق'+(durCh&&SV.on?' — ومدة الطلب على الخادم':''))}
       function loadSet(){$$('#kvRates').textContent=S.sAC+'% · '+S.sAP+'% · '+S.sACo+'%';$$('#kvCap').textContent=S.sCap+'%';$$('#kvWin').textContent=S.sWin+' شهرًا';$$('#kvRel').textContent=S.sRel+' ساعة';$$('#kvDay').textContent=S.sDay;$$('#rMax').textContent=S.sMaxD+'%'}
       
       // ---------- التحقق ----------
@@ -633,7 +653,7 @@ configs:
       $$('#zClear').addEventListener('click',clearZone);$$('#zLaunch').addEventListener('click',openForm);$$('#cCancel').addEventListener('click',()=>{$$('#cForm').hidden=true;drawZone()});
       $$('#cVal').addEventListener('input',e=>{C.val=+e.target.value;drawForm()});$$('#cForm').addEventListener('submit',launch);
       Object.entries(ST).forEach(([k,v])=>$$('#lStat').insertAdjacentHTML('beforeend',`<option value="$${k}">$${v[0]}</option>`));$$('#lStat').insertAdjacentHTML('afterbegin','<option value="all" selected>كل الحالات</option>');$$('#lStat').value='all';$$('#lStat').addEventListener('change',liveT);
-      $$('#setForm').addEventListener('submit',saveSet);
+      $$('#setForm').addEventListener('submit',saveSet);srvInit();
       $$('#sReset').addEventListener('click',()=>{const keep=S;S=Object.assign({},DEF);drawSet();S=keep;toast('عُرضت القيم الافتراضية — اضغط «حفظ» لاعتمادها')});
       $$('#kRev').addEventListener('change',e=>{const c=e.target.dataset.kchk;if(c){kyc[kSel].ok[c]=e.target.checked;kRev()}});
       

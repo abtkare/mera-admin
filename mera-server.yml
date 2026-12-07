@@ -1,5 +1,5 @@
 # ميرا — الخادم والتطبيقات الثلاثة وقاعدة البيانات: مشروع Docker Manager «mera-server» على VPS هوستنجر
-# يُرفع مع الملف mera-app.zip في المستودع abtkare/mera-admin. رقم النسخة: 34cd5bce4743
+# يُرفع مع الملف mera-app.zip في المستودع abtkare/mera-admin. رقم النسخة: 67ffcf61ca28
 # 8121: التطبيقات الثلاثة + الخادم /api   ·   قاعدة البيانات داخلية فقط (لا منفذ خارجي)
 name: mera-server
 services:
@@ -34,12 +34,12 @@ services:
       - -c
       - |
         mkdir -p /data/uploads
-        if node -e "fetch(process.argv[1],{signal:AbortSignal.timeout(90000)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>require('fs').writeFileSync('/tmp/app.zip',Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" "https://raw.githubusercontent.com/abtkare/mera-admin/main/mera-app.zip?v=34cd5bce4743" && rm -rf /data/app.new && mkdir -p /data/app.new && unzip -q -o /tmp/app.zip -d /data/app.new && test -f /data/app.new/server.js; then rm -rf /data/app && mv /data/app.new /data/app && echo "MERA build 34cd5bce4743 downloaded"; else echo "download failed - using cached copy"; fi
+        if node -e "fetch(process.argv[1],{signal:AbortSignal.timeout(90000)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>require('fs').writeFileSync('/tmp/app.zip',Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" "https://raw.githubusercontent.com/abtkare/mera-admin/main/mera-app.zip?v=67ffcf61ca28" && rm -rf /data/app.new && mkdir -p /data/app.new && unzip -q -o /tmp/app.zip -d /data/app.new && test -f /data/app.new/server.js; then rm -rf /data/app && mv /data/app.new /data/app && echo "MERA build 67ffcf61ca28 downloaded"; else echo "download failed - using cached copy"; fi
         cd /data/app && exec node server.js
     environment:
       NODE_ENV: production
       PORT: "3000"
-      MERA_BUILD: "34cd5bce4743"
+      MERA_BUILD: "67ffcf61ca28"
       DATABASE_URL: postgres://mera:mera-db-internal@mera-db:5432/mera
       PUBLIC_DIR: /data/app/public
       UPLOAD_DIR: /data/uploads
